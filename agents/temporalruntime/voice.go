@@ -19,6 +19,10 @@ import (
 )
 
 const (
+	// DefaultGeminiLiveOpeningTurn asks the model to speak first without waiting
+	// on caller VAD. Connected-agent preparation suppresses this at Start and
+	// kicks it when caller media activates instead.
+	DefaultGeminiLiveOpeningTurn = "Please greet the caller briefly now."
 	// DefaultGeminiLiveModel is the Gemini Developer API Live audio↔audio model
 	// (https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live). Agents
 	// should set AIConfig.LiveModel to this id for Google inference; Vertex
@@ -142,27 +146,9 @@ func (adapter *GeminiLiveAdapter) Start(ctx context.Context, cfg voice.StartConf
 			return nil, voice.StartResult{}, fmt.Errorf("gemini live connect: %w", err)
 		}
 	}
-	// Kick an opening model turn so duplex/smoke gets downlink without
-	// waiting on VAD over silence/tones. Use realtime text — not
-	// SendClientContent — so Live models (gemini-3.8-live and prior
-	// gemini-3.1-flash-live-preview) keep accepting subsequent
-	// SendRealtimeInput audio (mixing client_content + realtime after
-	// TurnComplete leaves the session deaf to the mic).
-	//
-	// CallControl Operator prompts also instruct a name greeting; the kick
-	// is what makes that speak on connect instead of waiting for VAD. Spoken
-	// turn budget must leave room for this kick plus "Connecting you now"
-	// (Maglev sets MaxAssistantTurns to 8). Set GOBEYOND_LIVE_OPENING_TURN=-
-	// to disable.
-	opening := strings.TrimSpace(os.Getenv("GOBEYOND_LIVE_OPENING_TURN"))
-	if opening == "" {
-		opening = "Please greet the caller briefly now."
-	}
-	if opening != "-" {
-		if sendErr := session.SendRealtimeInput(genai.LiveRealtimeInput{Text: opening}); sendErr != nil {
-			_ = session.Close()
-			return nil, voice.StartResult{}, fmt.Errorf("gemini live opening turn: %w", sendErr)
-		}
+	if err := sendGeminiLiveOpeningAtStart(session); err != nil {
+		_ = session.Close()
+		return nil, voice.StartResult{}, err
 	}
 	clientTools := clientToolsFromDefinition(selectedDefinition, nil)
 	if cfg.CallControl != nil {
@@ -863,4 +849,44 @@ func (h *geminiLiveHandle) dispatchControl(ctx context.Context, call *genai.Live
 		}
 	}()
 	return nil
+}
+
+// liveOpeningTurnText returns the configured opening kick text, or empty when
+// suppressed. An unset env uses DefaultGeminiLiveOpeningTurn.
+func liveOpeningTurnText() string {
+	opening := strings.TrimSpace(os.Getenv("GOBEYOND_LIVE_OPENING_TURN"))
+	if opening == "-" {
+		return ""
+	}
+	if opening == "" {
+		return DefaultGeminiLiveOpeningTurn
+	}
+	return opening
+}
+
+func sendGeminiLiveOpeningTurn(session liveSession, text string) error {
+	text = strings.TrimSpace(text)
+	if text == "" || session == nil {
+		return nil
+	}
+	if err := session.SendRealtimeInput(genai.LiveRealtimeInput{Text: text}); err != nil {
+		return fmt.Errorf("gemini live opening turn: %w", err)
+	}
+	return nil
+}
+
+func sendGeminiLiveOpeningAtStart(session liveSession) error {
+	return sendGeminiLiveOpeningTurn(session, liveOpeningTurnText())
+}
+
+// KickGeminiLiveOpeningOnAttach sends the default opening realtime turn on an
+// already-connected Gemini Live session after caller media commits. Connected-
+// agent preparation sets GOBEYOND_LIVE_OPENING_TURN=- at Start; this restores
+// proactive greeting without waiting on caller speech.
+func KickGeminiLiveOpeningOnAttach(handle voice.SessionHandle) error {
+	h, ok := handle.(*geminiLiveHandle)
+	if !ok || h.session == nil {
+		return fmt.Errorf("kick gemini live opening: invalid handle")
+	}
+	return sendGeminiLiveOpeningTurn(h.session, DefaultGeminiLiveOpeningTurn)
 }
