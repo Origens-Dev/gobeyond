@@ -279,7 +279,7 @@ func (runtimes *AIRegistry) ResolveAgentRuntime(_ context.Context, scope activit
 	}
 	return activities.AgentRuntime{
 		AgentID: agentID, CompiledRevision: compiledRevision,
-		ModelProvider: definition.RuntimeProvider(), Tools: agents.ModelTools(definition.AI.Tools),
+		ModelProvider: definition.RuntimeProvider(), Tools: definition.DurableModelTools(),
 	}, nil
 }
 

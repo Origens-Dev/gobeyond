@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net"
@@ -215,10 +216,48 @@ func TestLanguageModelDoesNotTreatCatalogVendorsAsBuiltInProviders(t *testing.T)
 	}
 }
 
+func TestHostedGatewayReceivesResolvedToolImage(t *testing.T) {
+	socket, requests := startGatewaySocket(t)
+	t.Setenv(EnvHostReportSocket, socket)
+	t.Setenv(EnvHostedRuntime, "1")
+
+	png := "\x89PNG\r\n\x1a\nimage"
+	definition := DefineAI(AIConfig{
+		Model: "google/gemini-2.5-flash",
+		ResolveImage: func(_ context.Context, ref string) (io.ReadCloser, error) {
+			if ref != "render-1" {
+				t.Fatalf("reference = %q", ref)
+			}
+			return io.NopCloser(strings.NewReader(png)), nil
+		},
+	})
+	model, err := definition.LanguageModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := model.DoGenerate(context.Background(), ai.LanguageModelCallOptions{Prompt: []ai.Message{
+		ai.UserMessage("Check the alignment."),
+		{Role: ai.RoleAssistant, Content: []ai.Part{ai.ToolCallPart{ToolCallID: "call-1", ToolName: "render"}}},
+		ai.ToolMessage(ai.ToolResultPart{ToolCallID: "call-1", ToolName: "render", Output: ai.ToolResultOutput{
+			Type: "text", Value: "top view",
+			Files: []ai.ToolResultFile{{ApplicationReference: "render-1", MediaType: "image/png"}},
+		}}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := lastGatewayRequest(t, requests)
+	imageURL := "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(png))
+	if !strings.Contains(req.Body, imageURL) || strings.Contains(req.Body, "render-1") || result.Request.Body != nil {
+		t.Fatal("gateway did not receive resolved media, or the request payload was retained")
+	}
+}
+
 type recordedGatewayRequest struct {
 	Path          string
 	Authorization string
 	Model         string
+	Body          string
 }
 
 type gatewayRequestLog struct {
@@ -278,6 +317,7 @@ func startGatewaySocket(t *testing.T) (string, *gatewayRequestLog) {
 				Path:          r.URL.Path,
 				Authorization: r.Header.Get("Authorization"),
 				Model:         payload.Model,
+				Body:          string(body),
 			})
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Accept PNG and JPEG file parts in agent messages and tool results. Durable
+  agents resolve application-owned image references on each model activity
+  attempt. Hosted OpenRouter Chat requests include tool images after their
+  matching tool results.
+
 - Add optional OpenAI Live `TerminationWaiter` evidence after the reader,
   synchronous provider callbacks, workers, and local socket cleanup finish.
   Preserve callback acknowledgement/errors, observed provider closure, and

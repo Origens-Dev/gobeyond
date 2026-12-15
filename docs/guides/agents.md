@@ -175,6 +175,55 @@ nor its tools may author a task queue. Local activities do not heartbeat, so
 their start-to-close limits and worker drainage remain the enforcement
 boundary. Ordinary remote model and tool activities heartbeat while running.
 
+### Images in messages and tool results
+
+Use a `file` part with a PNG or JPEG media type and an opaque application
+reference. GoBeyond passes the resolved image as model content.
+
+```json
+{
+  "messages": [
+    {
+      "role": "user",
+      "parts": [
+        { "type": "text", "text": "Check the footprint alignment." },
+        { "type": "file", "mediaType": "image/png", "reference": "render-123" }
+      ]
+    }
+  ]
+}
+```
+
+Set `AIConfig.ResolveImage` to a function that validates the reference and opens
+the image in your application's storage. Issue references to callers authorized
+to view the image. Pass the authorized handle as `reference` and keep object
+URLs and storage credentials inside your application. The runtime closes the
+reader and permits up to 5 MiB per image, 10 MiB combined, and 16 attachments
+per model call.
+
+For tools, have the handler return a reference and any application data needed
+by the caller. Use `ToolConfig.ToModelOutput` to give the model text or JSON and
+attach the image:
+
+```go
+ToModelOutput: func(_ string, _, output any) (ai.ToolResultOutput, error) {
+    render := output.(RenderResult)
+    return ai.ToolResultOutput{
+        Type:  "text",
+        Value: render.Summary,
+        Files: []ai.ToolResultFile{{
+            MediaType:            "image/png",
+            ApplicationReference: render.Reference,
+        }},
+    }, nil
+},
+```
+
+Use the same reference-only format for the tool's application result on durable
+agents. The resolver runs in the model activity on each attempt. The hosted
+OpenRouter Chat adapter sends tool images in a user message following the tool
+results, and keeps each result paired with its original call.
+
 ### Realtime vs Gemini Live voice
 
 `Realtime: true` is a **Temporal scheduling** choice (local-activity tool/model
