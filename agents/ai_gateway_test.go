@@ -253,6 +253,29 @@ func TestHostedGatewayReceivesResolvedToolImage(t *testing.T) {
 	}
 }
 
+func TestHostedGatewayRejectsImageBatchOverBudget(t *testing.T) {
+	socket, requests := startGatewaySocket(t)
+	t.Setenv(EnvHostReportSocket, socket)
+	t.Setenv(EnvHostedRuntime, "1")
+
+	png := "\x89PNG\r\n\x1a\n" + strings.Repeat("x", 3<<20)
+	definition := DefineAI(AIConfig{
+		Model: "google/gemini-2.5-flash",
+		ResolveImage: func(_ context.Context, _ string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(png)), nil
+		},
+	})
+	_, err := definition.Invoke(context.Background(), Actor{ID: "user-1", Kind: "user"}, AIInput{Messages: []AIMessage{
+		{Role: "user", Parts: []AIMessagePart{
+			{Type: "file", MediaType: "image/png", Reference: "render-1"},
+			{Type: "file", MediaType: "image/png", Reference: "render-2"},
+		}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "byte limit") || requests.count() != 0 {
+		t.Fatalf("oversized image batch: err=%v requests=%d", err, requests.count())
+	}
+}
+
 type recordedGatewayRequest struct {
 	Path          string
 	Authorization string

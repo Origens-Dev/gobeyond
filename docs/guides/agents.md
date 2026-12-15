@@ -198,8 +198,9 @@ Set `AIConfig.ResolveImage` to a function that validates the reference and opens
 the image in your application's storage. Issue references to callers authorized
 to view the image. Pass the authorized handle as `reference` and keep object
 URLs and storage credentials inside your application. The runtime closes the
-reader and permits up to 5 MiB per image, 10 MiB combined, and 16 attachments
-per model call.
+reader and permits up to 5 MiB per image and 16 attachments per model call.
+The combined image budget is 5 MiB through the hosted gateway and 10 MiB
+for direct provider connections.
 
 For tools, have the handler return a reference and any application data needed
 by the caller. Use `ToolConfig.ToModelOutput` to give the model text or JSON and

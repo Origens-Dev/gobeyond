@@ -332,11 +332,15 @@ func (input AIInput) aiMessages() ([]ai.Message, error) {
 // client; RegisterAI may call this at worker start and must only stat that
 // UDS, never dial Cloud Map.
 func (definition AIDefinition) LanguageModel() (ai.LanguageModel, error) {
-	model, _, err := definition.resolveLanguageModel()
+	model, via, err := definition.resolveLanguageModel()
 	if err != nil {
 		return nil, err
 	}
-	return ai.WrapLanguageModel(model, imageMiddleware(definition.AI.ResolveImage)), nil
+	budget := maxModelImageBytes
+	if via == languageModelViaGateway {
+		budget = maxHostedModelImageBytes
+	}
+	return ai.WrapLanguageModel(model, imageMiddleware(definition.AI.ResolveImage, budget)), nil
 }
 
 func (definition AIDefinition) resolveLanguageModel() (ai.LanguageModel, string, error) {

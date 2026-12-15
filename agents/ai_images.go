@@ -15,8 +15,11 @@ import (
 const (
 	maxImageBytes      = 5 << 20
 	maxModelImageBytes = 10 << 20
-	maxImageReferences = 16
-	maxImageRefLength  = 512
+	// The host proxy caps the entire request at 8 MiB. Allow for base64
+	// expansion plus the surrounding messages and tool schemas.
+	maxHostedModelImageBytes = 5 << 20
+	maxImageReferences       = 16
+	maxImageRefLength        = 512
 )
 
 // ImageResolver opens an image from application-owned storage. The application
@@ -71,10 +74,10 @@ func validateImageReference(reference, mediaType string) error {
 	return nil
 }
 
-func imageMiddleware(resolve ImageResolver) ai.LanguageModelMiddleware {
+func imageMiddleware(resolve ImageResolver, budget int) ai.LanguageModelMiddleware {
 	return ai.MiddlewareFunc{
 		Generate: func(ctx context.Context, _ ai.LanguageModel, opts ai.LanguageModelCallOptions, next ai.GenerateMiddlewareNext) (*ai.LanguageModelGenerateResult, error) {
-			opts, resolved, err := resolveModelImages(ctx, opts, resolve)
+			opts, resolved, err := resolveModelImages(ctx, opts, resolve, budget)
 			if err != nil {
 				return nil, err
 			}
@@ -87,7 +90,7 @@ func imageMiddleware(resolve ImageResolver) ai.LanguageModelMiddleware {
 			return result, imageModelError(ctx, resolved, err)
 		},
 		Stream: func(ctx context.Context, _ ai.LanguageModel, opts ai.LanguageModelCallOptions, next ai.StreamMiddlewareNext) (*ai.LanguageModelStreamResult, error) {
-			opts, resolved, err := resolveModelImages(ctx, opts, resolve)
+			opts, resolved, err := resolveModelImages(ctx, opts, resolve, budget)
 			if err != nil {
 				return nil, err
 			}
@@ -148,7 +151,7 @@ func redactImageStream(ctx context.Context, input <-chan ai.StreamPart) <-chan a
 	return out
 }
 
-func resolveModelImages(ctx context.Context, opts ai.LanguageModelCallOptions, resolve ImageResolver) (ai.LanguageModelCallOptions, bool, error) {
+func resolveModelImages(ctx context.Context, opts ai.LanguageModelCallOptions, resolve ImageResolver, budget int) (ai.LanguageModelCallOptions, bool, error) {
 	var count, total int
 	load := func(reference, mediaType string) ([]byte, error) {
 		count++
@@ -169,7 +172,7 @@ func resolveModelImages(ctx context.Context, opts ai.LanguageModelCallOptions, r
 			return nil, fmt.Errorf("could not open image attachment %d", count)
 		}
 		defer body.Close()
-		limit := min(maxImageBytes, maxModelImageBytes-total)
+		limit := min(maxImageBytes, budget-total)
 		data, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
 		if err != nil {
 			if ctx.Err() != nil {
