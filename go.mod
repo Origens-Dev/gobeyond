@@ -5,7 +5,7 @@ go 1.26.0
 toolchain go1.26.10
 
 require (
-	github.com/Origens-Dev/go-ai v0.1.0-alpha.2
+	github.com/Origens-Dev/go-ai v0.1.0-alpha.3
 	github.com/Origens-Dev/go-temporal-ai-sdk v0.1.0-alpha.10
 	github.com/aws/aws-lambda-go v1.49.0
 	github.com/gen2brain/webp v0.5.5

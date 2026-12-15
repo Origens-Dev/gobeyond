@@ -8,6 +8,8 @@ cloud.google.com/go/compute/metadata v0.9.0/go.mod h1:E0bWwX5wTnLPedCKqk3pJmVgCB
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
 github.com/Origens-Dev/go-ai v0.1.0-alpha.2 h1:ecXlI27ZPhl9WyQcbpIYr4oV16u5Udn2HFhvMMPlDcc=
 github.com/Origens-Dev/go-ai v0.1.0-alpha.2/go.mod h1:6pyzWSO1Kzvr/RPFfZCx28yOtwwXzhjN43RZAwniLq8=
+github.com/Origens-Dev/go-ai v0.1.0-alpha.3 h1:wdYMb0THttt1PjNDSEKUfXpYWLPDiygCPaWhBnHIp5M=
+github.com/Origens-Dev/go-ai v0.1.0-alpha.3/go.mod h1:6pyzWSO1Kzvr/RPFfZCx28yOtwwXzhjN43RZAwniLq8=
 github.com/Origens-Dev/go-temporal-ai-sdk v0.1.0-alpha.10 h1:2pykuee1miCE6rZ2EGMPoRynzyT++LpJMhStUq0PSY8=
 github.com/Origens-Dev/go-temporal-ai-sdk v0.1.0-alpha.10/go.mod h1:lYy/2oYVGpWqJNIpiBrkaJ6cKGl+u0F5/z41rR54Sig=
 github.com/aws/aws-lambda-go v1.49.0 h1:z4VhTqkFZPM3xpEtTqWqRqsRH4TZBMJqTkRiBPYLqIQ=

@@ -83,6 +83,7 @@ type AIConfig struct {
 	// VoiceBudgetPolicy is a compiler-visible frozen opt-in, never session metadata.
 	VoiceBudgetPolicy string
 
+	ResolveImage               ImageResolver
 	DurableUpdates             DurableUpdateStore
 	OnReviewPublicationFailure func(context.Context, updates.UpdateEvent, error)
 }
@@ -173,7 +174,7 @@ func (definition AIDefinition) ProbeLiveModel() error {
 
 // AIMessage is the text-message subset shared by the native HTTP client and
 // AI SDK chat transports. Content supports simple clients; Parts supports AI
-// SDK UIMessage text parts.
+// SDK UIMessage text and file parts.
 type AIMessage struct {
 	Role    string          `json:"role"`
 	Content string          `json:"content,omitempty"`
@@ -181,8 +182,11 @@ type AIMessage struct {
 }
 
 type AIMessagePart struct {
-	Type string `json:"type"`
-	Text string `json:"text,omitempty"`
+	Type      string `json:"type"`
+	Text      string `json:"text,omitempty"`
+	MediaType string `json:"mediaType,omitempty"`
+	Filename  string `json:"filename,omitempty"`
+	Reference string `json:"reference,omitempty"`
 }
 
 // AIInput accepts both prompt-oriented callers and AI SDK chat transports.
@@ -284,8 +288,18 @@ func (input AIInput) ToAIMessages() ([]ai.Message, error) { return input.aiMessa
 
 func (input AIInput) aiMessages() ([]ai.Message, error) {
 	messages := make([]ai.Message, 0, len(input.Messages))
+	imageCount := 0
 	for index, message := range input.Messages {
+		role := ai.Role(strings.ToLower(strings.TrimSpace(message.Role)))
 		text := strings.TrimSpace(message.Content)
+		parts, err := message.imageParts(role, text, &imageCount)
+		if err != nil {
+			return nil, fmt.Errorf("AI message %d: %w", index, err)
+		}
+		if len(parts) > 0 {
+			messages = append(messages, ai.Message{Role: role, Content: parts})
+			continue
+		}
 		if text == "" {
 			var builder strings.Builder
 			for _, part := range message.Parts {
@@ -298,7 +312,7 @@ func (input AIInput) aiMessages() ([]ai.Message, error) {
 		if text == "" {
 			continue
 		}
-		switch strings.ToLower(strings.TrimSpace(message.Role)) {
+		switch role {
 		case "system":
 			messages = append(messages, ai.SystemMessage(text))
 		case "user":
@@ -318,8 +332,15 @@ func (input AIInput) aiMessages() ([]ai.Message, error) {
 // client; RegisterAI may call this at worker start and must only stat that
 // UDS, never dial Cloud Map.
 func (definition AIDefinition) LanguageModel() (ai.LanguageModel, error) {
-	model, _, err := definition.resolveLanguageModel()
-	return model, err
+	model, via, err := definition.resolveLanguageModel()
+	if err != nil {
+		return nil, err
+	}
+	budget := maxModelImageBytes
+	if via == languageModelViaGateway {
+		budget = maxHostedModelImageBytes
+	}
+	return ai.WrapLanguageModel(model, imageMiddleware(definition.AI.ResolveImage, budget)), nil
 }
 
 func (definition AIDefinition) resolveLanguageModel() (ai.LanguageModel, string, error) {

@@ -26,9 +26,11 @@ type ToolConfig struct {
 	// TaskQueue is a logical Temporal queue. Durable agents inherit their own
 	// resolved queue when this is empty. Realtime agents reject explicit tool
 	// queues because their tools execute as local activities.
-	TaskQueue        string
-	InputSchema      any
-	OutputSchema     any
+	TaskQueue    string
+	InputSchema  any
+	OutputSchema any
+	// ToModelOutput maps a tool's validated application result to model content.
+	ToModelOutput    func(toolCallID string, input, output any) (ai.ToolResultOutput, error)
 	RequiresApproval bool
 	// VoiceControl opts an authored tool into the compiled call-control manifest.
 	VoiceControl    *VoiceToolPolicy
@@ -130,6 +132,7 @@ func DefineToolWithCall[Input any, Output any](config ToolConfig, handler ToolCa
 	return ai.Tool{
 		Name: config.Name, Title: config.Title, Description: config.Description,
 		InputSchema: config.InputSchema, OutputSchema: config.OutputSchema,
+		ToModelOutput:    config.ToModelOutput,
 		ToolMetadata:     metadata,
 		RequiresApproval: config.RequiresApproval,
 		Execute: func(ctx context.Context, call ai.ToolCall, options ai.ToolExecutionOptions) (any, error) {
