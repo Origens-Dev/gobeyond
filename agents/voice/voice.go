@@ -152,12 +152,8 @@ func (f AudioFormat) Validate() error {
 
 // StartResult describes the formats selected by an adapter before media starts.
 type StartResult struct {
-	// ConnectedModel is the model used by the successful provider connection,
-	// including any fallback. Empty means the adapter did not report it.
-	// This is local session metadata, outside the media negotiation wire format.
-	ConnectedModel string      `json:"-"`
-	InputFormat    AudioFormat `json:"input_format"`
-	OutputFormat   AudioFormat `json:"output_format"`
+	InputFormat  AudioFormat `json:"input_format"`
+	OutputFormat AudioFormat `json:"output_format"`
 }
 
 // AudioFrame is one model output frame. Control-only frames have empty Data.
@@ -181,6 +177,13 @@ type Adapter interface {
 type SessionHandle interface {
 	Run(ctx context.Context) error
 	Close() error
+}
+
+// ConnectedModelReporter is an optional capability on a started session.
+// ConnectedModel reports the model used by the successful provider connection,
+// including any fallback. It returns an empty string if the model is unknown.
+type ConnectedModelReporter interface {
+	ConnectedModel() string
 }
 
 // EncodeFrame prepends a little-endian uint32 length to a PCM payload.

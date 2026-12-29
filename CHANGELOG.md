@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Report the connected Gemini, Grok or OpenAI model in `voice.StartResult.ConnectedModel` after a successful voice connection, including Gemini fallback.
+- Report the connected Gemini, Grok or OpenAI model in `voice.ConnectedModelReporter` after a successful voice connection, including Gemini fallback.
 
 - Default Gemini Developer API voice sessions to `gemini-live-1`. Live 1
   selects Google inference when omitted and fails on a connection error.

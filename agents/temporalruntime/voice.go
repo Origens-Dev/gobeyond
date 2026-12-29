@@ -184,9 +184,8 @@ func (adapter *GeminiLiveAdapter) Start(ctx context.Context, cfg voice.StartConf
 			pcmIn:   pcmIn,
 			pcmOut:  pcmOut,
 		}, voice.StartResult{
-			ConnectedModel: connectedModel,
-			InputFormat:    voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMInSampleRate, Channels: 1},
-			OutputFormat:   voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMOutSampleRate, Channels: 1},
+			InputFormat:  voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMInSampleRate, Channels: 1},
+			OutputFormat: voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMOutSampleRate, Channels: 1},
 		}, nil
 }
 
@@ -207,6 +206,10 @@ type geminiLiveHandle struct {
 	writeMu    sync.Mutex
 	toolWG     sync.WaitGroup
 	toolErrCh  chan error
+}
+
+func (h *geminiLiveHandle) ConnectedModel() string {
+	return h.model
 }
 
 func (handle *geminiLiveHandle) Run(ctx context.Context) error {

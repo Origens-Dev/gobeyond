@@ -444,14 +444,15 @@ func TestGeminiStartReportsConnectedFallbackModel(t *testing.T) {
 		}
 		return newFakeLiveSession(), nil
 	}
-	handle, result, err := adapter.Start(context.Background(), voice.StartConfig{
+	handle, _, err := adapter.Start(context.Background(), voice.StartConfig{
 		Actor: agents.Actor{ID: "user-1", Kind: "user"},
 	}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer handle.Close()
-	if result.ConnectedModel != "gemini-live-1" {
-		t.Fatalf("connected model = %q", result.ConnectedModel)
+	reporter, ok := handle.(voice.ConnectedModelReporter)
+	if !ok || reporter.ConnectedModel() != "gemini-live-1" {
+		t.Fatal("expected the connected fallback model")
 	}
 }
