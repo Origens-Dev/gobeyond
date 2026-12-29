@@ -2,6 +2,7 @@ package temporalruntime
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 	"testing"
@@ -396,5 +397,38 @@ func TestGeminiLiveToolsUseNativeGoogleSearch(t *testing.T) {
 	clientTools := clientToolsFromDefinition(definition, []string{"web_search", "lookup"})
 	if len(clientTools) != 1 || clientTools["lookup"].Name != "lookup" {
 		t.Fatalf("Gemini client tools = %#v", clientTools)
+	}
+}
+
+func TestGeminiLiveDoesNotDowngradeBoundModels(t *testing.T) {
+	for _, tc := range []struct {
+		model string
+		exact bool
+	}{
+		{"gemini-live-1", false},
+		{"gemini-3.8-live", true},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			t.Setenv("GOBEYOND_LIVE_MODEL_FALLBACK", "gemini-2.5-flash-native-audio-preview-12-2025")
+			failure := errors.New("connection failed")
+			adapter := NewGeminiLiveAdapter(agents.DefineAI(agents.AIConfig{
+				Durable: true, LiveModel: "gemini-3.8-live",
+			}))
+			attempts := 0
+			adapter.dial = func(_ context.Context, definition agents.AIDefinition, model string, _ *genai.LiveConnectConfig) (liveSession, error) {
+				attempts++
+				if model != tc.model || (model == DefaultGeminiLiveModel && definition.AI.Inference != "google") {
+					t.Fatalf("model=%s inference=%s", model, definition.AI.Inference)
+				}
+				return nil, failure
+			}
+			_, _, err := adapter.Start(context.Background(), voice.StartConfig{
+				Actor: agents.Actor{ID: "user-1", Kind: "user"}, VoiceModel: tc.model,
+				RequireExactVoiceModel: tc.exact,
+			}, nil, nil)
+			if !errors.Is(err, failure) || attempts != 1 {
+				t.Fatalf("attempts=%d err=%v", attempts, err)
+			}
+		})
 	}
 }

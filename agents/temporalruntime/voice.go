@@ -23,11 +23,8 @@ const (
 	// on caller VAD. Connected-agent preparation suppresses this at Start and
 	// kicks it when caller media activates instead.
 	DefaultGeminiLiveOpeningTurn = "Please greet the caller briefly now."
-	// DefaultGeminiLiveModel is the Gemini Developer API Live audio↔audio model
-	// (https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live). Agents
-	// should set AIConfig.LiveModel to this id for Google inference; Vertex
-	// still uses the 2.5 native-audio fallbacks below until Live 3.x is GA there.
-	DefaultGeminiLiveModel = "gemini-3.8-live"
+	// DefaultGeminiLiveModel is the Gemini Developer API Live audio model.
+	DefaultGeminiLiveModel = "gemini-live-1"
 	// Vertex-oriented Live id; Gemini Developer API rejects this for bidiGenerateContent.
 	defaultLiveModelFallbackVertex = "gemini-live-2.5-flash-native-audio"
 	// Verified on generativelanguage.googleapis.com v1alpha (2026-09-02).
@@ -93,12 +90,20 @@ func (adapter *GeminiLiveAdapter) Start(ctx context.Context, cfg voice.StartConf
 	if model == "" {
 		return nil, voice.StartResult{}, errors.New("AI agent LiveModel is required for voice")
 	}
-	selectedTools, err := controlTools(adapter.definition, cfg)
+	definition := adapter.definition
+	if model == DefaultGeminiLiveModel {
+		inference := strings.TrimSpace(definition.AI.Inference)
+		if inference != "" && !strings.EqualFold(inference, "google") {
+			return nil, voice.StartResult{}, errors.New("gemini-live-1 requires google inference")
+		}
+		definition.AI.Inference = "google"
+	}
+	selectedTools, err := controlTools(definition, cfg)
 	if err != nil {
 		return nil, voice.StartResult{}, err
 	}
 	cfg = selectedControlConfig(cfg, selectedTools)
-	selectedDefinition := adapter.definition
+	selectedDefinition := definition
 	selectedDefinition.AI.Tools = selectedTools
 	// CallControl selections already include verified dial tools (and remote
 	// reads). Do not re-filter VoiceControl/VoiceRemoteRead metadata or Gemini
@@ -136,18 +141,19 @@ func (adapter *GeminiLiveAdapter) Start(ctx context.Context, cfg voice.StartConf
 		dial = dialGenaiLive
 	}
 	connectedModel := model
-	session, err := dial(ctx, adapter.definition, model, connectCfg)
+	session, err := dial(ctx, definition, model, connectCfg)
 	if err != nil {
 		fallback := strings.TrimSpace(os.Getenv("GOBEYOND_LIVE_MODEL_FALLBACK"))
 		if fallback == "" {
-			if strings.EqualFold(strings.TrimSpace(adapter.definition.AI.Inference), "google") {
+			if strings.EqualFold(strings.TrimSpace(definition.AI.Inference), "google") {
 				fallback = defaultLiveModelFallbackGoogle
 			} else {
 				fallback = defaultLiveModelFallbackVertex
 			}
 		}
-		if fallback != model {
-			session, err = dial(ctx, adapter.definition, fallback, connectCfg)
+		// A Live 1 request must never silently downgrade to another model.
+		if !cfg.RequireExactVoiceModel && model != DefaultGeminiLiveModel && fallback != model {
+			session, err = dial(ctx, definition, fallback, connectCfg)
 			if err == nil {
 				connectedModel = fallback
 			}
@@ -174,7 +180,7 @@ func (adapter *GeminiLiveAdapter) Start(ctx context.Context, cfg voice.StartConf
 			// function tools are dispatched back to the host.
 			tools:   clientTools,
 			model:   connectedModel,
-			backend: liveUsageBackend(adapter.definition.AI.Inference),
+			backend: liveUsageBackend(definition.AI.Inference),
 			pcmIn:   pcmIn,
 			pcmOut:  pcmOut,
 		}, voice.StartResult{
