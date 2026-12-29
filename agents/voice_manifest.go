@@ -219,10 +219,13 @@ func (d AIDefinition) CompileVoiceManifest() (voicecontract.Manifest, []byte, st
 	if e != nil {
 		return m, nil, "", e
 	}
-	if e = voicecontract.Decode(raw, voicecontract.MaxManifestBytes, &m); e != nil {
+	// Decoding into m would reuse its unsorted tools, and omitted optional fields
+	// would keep another tool's values.
+	var frozen voicecontract.Manifest
+	if e = voicecontract.Decode(raw, voicecontract.MaxManifestBytes, &frozen); e != nil {
 		return m, nil, "", e
 	}
-	return m, raw, digest, nil
+	return frozen, raw, digest, nil
 }
 
 func definitionHasVoiceChannel(slots Slots) bool {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -87,5 +88,45 @@ func TestClientMetadataCannotOptInVoiceWrite(t *testing.T) {
 	})
 	if !VoiceWritePolicy(marked) {
 		t.Fatal("DefineTool VoiceWrite not installed")
+	}
+}
+
+func TestCompileVoiceManifestKeepsToolPoliciesSeparate(t *testing.T) {
+	input := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{}, "required": []string{}}
+	output := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"ok": map[string]any{"type": "boolean"}}, "required": []string{"ok"}}
+	define := func(config ToolConfig) AITool {
+		config.Description = "Example tool."
+		config.InputSchema = input
+		return DefineTool(config, func(context.Context, Actor, map[string]any) (map[string]any, error) {
+			return map[string]any{"ok": true}, nil
+		})
+	}
+	d := DefineAI(AIConfig{Revision: "build-1", Tools: map[string]AITool{
+		"add-label":     define(ToolConfig{Name: "add_label", OutputSchema: output, VoiceWrite: true}),
+		"delete-note":   define(ToolConfig{Name: "delete_note", OutputSchema: output, VoiceWrite: true, RequiresApproval: true}),
+		"find-note":     define(ToolConfig{Name: "find_note", OutputSchema: output, VoiceRemoteRead: &VoiceReadPolicy{MaxResultBytes: 1024}}),
+		"publish-note":  define(ToolConfig{Name: "publish_note", OutputSchema: output, VoiceWrite: true, RequiresApproval: true}),
+		"ring-desk":     define(ToolConfig{Name: "ring_desk", VoiceControl: &VoiceToolPolicy{DestinationClasses: []string{"extension"}}}),
+		"transfer-desk": define(ToolConfig{Name: "transfer_desk", VoiceControl: &VoiceToolPolicy{DestinationClasses: []string{"extension"}, TargetKinds: []string{"line"}, InputModes: []string{"destination_id"}, HandoffMode: "blind", TerminalBehavior: "handoff", TerminalOnSuccess: true}}),
+	}})
+	approval := map[string]bool{"delete-note": true, "publish-note": true}
+	// Tools are collected in map order, so repeat to cover different orders.
+	for range 50 {
+		got, raw, _, err := d.CompileVoiceManifest()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range got.Tools {
+			if tool.RequiresApproval != approval[tool.ID] {
+				t.Errorf("%s: RequiresApproval = %t, want %t", tool.ID, tool.RequiresApproval, approval[tool.ID])
+			}
+		}
+		var want voicecontract.Manifest
+		if err := voicecontract.Decode(raw, voicecontract.MaxManifestBytes, &want); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("manifest differs from its canonical bytes\ngot:  %+v\nwant: %+v", got, want)
+		}
 	}
 }
