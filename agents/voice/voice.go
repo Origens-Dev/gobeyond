@@ -70,7 +70,7 @@ type Usage struct {
 type StartConfig struct {
 	// RequireExactVoiceModel disables Gemini Live dial fallback for sessions
 	// whose admission and usage records bind a specific model.
-	RequireExactVoiceModel bool
+	RequireExactVoiceModel   bool
 	CallControl              *CallControlConfig
 	AgentID                  string
 	SessionID                string
@@ -152,8 +152,12 @@ func (f AudioFormat) Validate() error {
 
 // StartResult describes the formats selected by an adapter before media starts.
 type StartResult struct {
-	InputFormat  AudioFormat `json:"input_format"`
-	OutputFormat AudioFormat `json:"output_format"`
+	// ConnectedModel is the model used by the successful provider connection,
+	// including any fallback. Empty means the adapter did not report it.
+	// This is local session metadata, outside the media negotiation wire format.
+	ConnectedModel string      `json:"-"`
+	InputFormat    AudioFormat `json:"input_format"`
+	OutputFormat   AudioFormat `json:"output_format"`
 }
 
 // AudioFrame is one model output frame. Control-only frames have empty Data.

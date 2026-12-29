@@ -194,7 +194,7 @@ func (a *OpenAILiveAdapter) Start(ctx context.Context, cfg voice.StartConfig, in
 		_ = conn.Close()
 		return nil, voice.StartResult{}, ctx.Err()
 	}
-	return h, voice.StartResult{InputFormat: format, OutputFormat: format}, nil
+	return h, voice.StartResult{ConnectedModel: model, InputFormat: format, OutputFormat: format}, nil
 }
 
 type openAILiveEvent struct {

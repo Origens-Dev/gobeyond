@@ -184,8 +184,9 @@ func (adapter *GeminiLiveAdapter) Start(ctx context.Context, cfg voice.StartConf
 			pcmIn:   pcmIn,
 			pcmOut:  pcmOut,
 		}, voice.StartResult{
-			InputFormat:  voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMInSampleRate, Channels: 1},
-			OutputFormat: voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMOutSampleRate, Channels: 1},
+			ConnectedModel: connectedModel,
+			InputFormat:    voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMInSampleRate, Channels: 1},
+			OutputFormat:   voice.AudioFormat{Encoding: voice.EncodingPCM16LE, SampleRate: voice.DefaultPCMOutSampleRate, Channels: 1},
 		}, nil
 }
 

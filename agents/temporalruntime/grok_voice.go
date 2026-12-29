@@ -96,7 +96,8 @@ func (adapter *GrokLiveAdapter) Start(ctx context.Context, cfg voice.StartConfig
 		}
 	}
 	return h, voice.StartResult{
-		InputFormat: inputFormat, OutputFormat: outputFormat,
+		ConnectedModel: model,
+		InputFormat:    inputFormat, OutputFormat: outputFormat,
 	}, nil
 }
 

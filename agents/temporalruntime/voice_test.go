@@ -432,3 +432,26 @@ func TestGeminiLiveDoesNotDowngradeBoundModels(t *testing.T) {
 		})
 	}
 }
+
+func TestGeminiStartReportsConnectedFallbackModel(t *testing.T) {
+	t.Setenv("GOBEYOND_LIVE_MODEL_FALLBACK", "gemini-live-1")
+	adapter := NewGeminiLiveAdapter(agents.DefineAI(agents.AIConfig{
+		Durable: true, LiveModel: "gemini-3.8-live", Inference: "google",
+	}))
+	adapter.dial = func(_ context.Context, _ agents.AIDefinition, model string, _ *genai.LiveConnectConfig) (liveSession, error) {
+		if model == "gemini-3.8-live" {
+			return nil, errors.New("unavailable")
+		}
+		return newFakeLiveSession(), nil
+	}
+	handle, result, err := adapter.Start(context.Background(), voice.StartConfig{
+		Actor: agents.Actor{ID: "user-1", Kind: "user"},
+	}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handle.Close()
+	if result.ConnectedModel != "gemini-live-1" {
+		t.Fatalf("connected model = %q", result.ConnectedModel)
+	}
+}
