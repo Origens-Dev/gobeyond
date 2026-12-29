@@ -208,6 +208,10 @@ type geminiLiveHandle struct {
 	toolErrCh  chan error
 }
 
+func (h *geminiLiveHandle) ConnectedModel() string {
+	return h.model
+}
+
 func (handle *geminiLiveHandle) Run(ctx context.Context) error {
 	if handle == nil || handle.session == nil {
 		return errors.New("gemini live session is not started")

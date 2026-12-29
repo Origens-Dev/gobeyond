@@ -62,7 +62,7 @@ func (adapter *GrokLiveAdapter) Start(ctx context.Context, cfg voice.StartConfig
 	h := &grokLiveHandle{
 		control: liveControlGate{maxTurns: controlTurnLimit(cfg)},
 		conn:    conn, audioIn: audioIn, audioOut: audioOut,
-		cfg: cfg, tools: selectedTools,
+		cfg: cfg, tools: selectedTools, model: model,
 	}
 	instructions := strings.TrimSpace(cfg.Instructions)
 	if instructions == "" {
@@ -196,6 +196,7 @@ type grokConnection interface {
 	Close() error
 }
 type grokLiveHandle struct {
+	model    string
 	control  liveControlGate
 	conn     grokConnection
 	audioIn  <-chan []byte
@@ -205,6 +206,10 @@ type grokLiveHandle struct {
 	mu       sync.Mutex
 	toolWG   sync.WaitGroup
 	barrier  atomic.Uint64
+}
+
+func (h *grokLiveHandle) ConnectedModel() string {
+	return h.model
 }
 
 func (h *grokLiveHandle) writeJSON(v any) error {

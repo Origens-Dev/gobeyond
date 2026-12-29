@@ -275,6 +275,10 @@ type openAILiveHandle struct {
 	localCloseOnce             sync.Once
 }
 
+func (h *openAILiveHandle) ConnectedModel() string {
+	return h.model
+}
+
 func (h *openAILiveHandle) write(v any) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

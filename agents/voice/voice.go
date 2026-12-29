@@ -70,7 +70,7 @@ type Usage struct {
 type StartConfig struct {
 	// RequireExactVoiceModel disables Gemini Live dial fallback for sessions
 	// whose admission and usage records bind a specific model.
-	RequireExactVoiceModel bool
+	RequireExactVoiceModel   bool
 	CallControl              *CallControlConfig
 	AgentID                  string
 	SessionID                string
@@ -177,6 +177,13 @@ type Adapter interface {
 type SessionHandle interface {
 	Run(ctx context.Context) error
 	Close() error
+}
+
+// ConnectedModelReporter is an optional capability on a started session.
+// ConnectedModel reports the model used by the successful provider connection,
+// including any fallback. It returns an empty string if the model is unknown.
+type ConnectedModelReporter interface {
+	ConnectedModel() string
 }
 
 // EncodeFrame prepends a little-endian uint32 length to a PCM payload.
