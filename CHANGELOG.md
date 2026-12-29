@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix `AIDefinition.CompileVoiceManifest` returning a `Manifest` in which a tool
+  could keep another tool's optional values, such as `RequiresApproval`. The
+  returned canonical bytes and digest were already correct and do not change.
+
 - Accept PNG and JPEG file parts in agent messages and tool results. Durable
   agents resolve application-owned image references on each model activity
   attempt. Hosted OpenRouter Chat requests include tool images after their
