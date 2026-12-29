@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Default Gemini Developer API voice sessions to `gemini-live-1`. Live 1
+  selects Google inference when omitted and fails on a connection error.
+  Set `StartConfig.RequireExactVoiceModel` to disable Gemini dial fallback
+  for sessions bound to a specific model.
+
 - Fix `AIDefinition.CompileVoiceManifest` returning a `Manifest` in which a tool
   could keep another tool's optional values, such as `RequiresApproval`. The
   returned canonical bytes and digest were already correct and do not change.

@@ -237,7 +237,7 @@ Gemini Live voice requires a `voice` channel plus:
 var Agent = gbagents.DefineAI(gbagents.AIConfig{
   Model:     "google/gemini-2.5-flash",
   Inference: "google", // or "vertex"; Live reuses Inference (no LiveInference field)
-  LiveModel: "gemini-3.8-live", // Gemini Developer API audio↔audio; see temporalruntime.DefaultGeminiLiveModel
+  LiveModel: "gemini-live-1", // Gemini Developer API audio↔audio; see temporalruntime.DefaultGeminiLiveModel
   ToolModel: "gemini-3.1-flash-lite-preview",
   VoiceName: "Kore",
   Durable:   true,
@@ -245,10 +245,10 @@ var Agent = gbagents.DefineAI(gbagents.AIConfig{
 })
 ```
 
-For Gemini Developer API (`Inference: "google"`), prefer Live model id
-`gemini-3.8-live` (migration from `gemini-3.1-flash-live-preview`). The sibling
-reasoning Live id is `gemini-3.8-live-extended-thinking`. Vertex Live still uses
-`gemini-live-2.5-flash-native-audio` until Live 3.x is available there.
+Use `gemini-live-1` with `Inference: "google"` for the Gemini Developer API.
+Live 1 selects that backend when inference is omitted. A failed Live 1
+connection returns an error so callers can decide whether to retry.
+Vertex Live uses `gemini-live-2.5-flash-native-audio`.
 
 The compiler rejects a `voice` channel without `LiveModel`, or `LiveModel`
 without `ToolModel`. Manifest version is `v1alpha4` (`liveModel`, `toolModel`,

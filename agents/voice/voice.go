@@ -68,6 +68,9 @@ type Usage struct {
 // Instructions and VoiceName should already include any session metadata
 // overlay (agents.ResolveInstructions / ResolveVoiceName) before Start.
 type StartConfig struct {
+	// RequireExactVoiceModel disables Gemini Live dial fallback for sessions
+	// whose admission and usage records bind a specific model.
+	RequireExactVoiceModel bool
 	CallControl              *CallControlConfig
 	AgentID                  string
 	SessionID                string
